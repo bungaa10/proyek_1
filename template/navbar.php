@@ -78,8 +78,8 @@ nav ul {
     <ul class="nav-links">
         <li><a href="index.php?halaman=home">Home</a></li>
         <li><a href="index.php?halaman=menu">Menu</a></li>
-        <li><a href="sign_in.php">Chekout</a></li>
-        <li><a href="index.php?halaman=kontak">Kontak</a></li>
+        <li><a href="sign_in.php">Checkout</a></li>
+        <li><a href="index.php?halaman=kontak">Contact</a></li>
         <li><a href="index.php?halaman=about_us">About us</a></li>
     </ul>
     <!-- Profile Icon Start -->

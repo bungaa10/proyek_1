@@ -76,22 +76,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $nama = $_POST['nama'];
     $metode = $_POST['metode_pembayaran'];
-    //$tanggal_input = $_POST['tanggal'];
-    //$waktu_sekarang = date('H:i:s');
-    //$tanggal = $tanggal_input . ' ' . $waktu_sekarang;
+    $alamat_pengiriman = $_POST['alamat_pengiriman'];
+    $status_member = isset($_POST['status_member']) ? $_POST['status_member'] : '0';
 
     if (!empty($_SESSION['cart'])) {
+        // Hitung total keseluruhan cart terlebih dahulu
+        $total_semua = 0;
+        foreach ($_SESSION['cart'] as $item) {
+            $total_semua += ($item['harga'] * $item['quantity']);
+        }
+        
+        $dapat_diskon = ($status_member == '1' && $total_semua >= 100000);
+
         foreach ($_SESSION['cart'] as $item) {
             $id_produk = $item['id'];
             $jumlah = $item['quantity'];
-            $total_harga = $item['harga'] * $jumlah;
+            $total_harga_item = $item['harga'] * $jumlah;
+            
+            if ($dapat_diskon) {
+                $total_harga_item = $total_harga_item - ($total_harga_item * 0.10);
+            }
 
-            $stmt = $connt->prepare("INSERT INTO orders (id_produk, nama_pelanggan, jumlah, total_harga, metode_pembayaran)
-                                      VALUES (?, ?, ?, ?, ?)");
+            $stmt = $connt->prepare("INSERT INTO orders (id_produk, nama_pelanggan, jumlah, total_harga, metode_pembayaran, alamat_pengiriman)
+                                      VALUES (?, ?, ?, ?, ?, ?)");
             if (!$stmt) {
                 die("Gagal menyiapkan query insert: " . $connt->error);
             }
-            $stmt->bind_param("isids", $id_produk, $nama, $jumlah, $total_harga, $metode);
+            $stmt->bind_param("isidss", $id_produk, $nama, $jumlah, $total_harga_item, $metode, $alamat_pengiriman);
             $stmt->execute();
         }
 
@@ -180,14 +191,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <label class="form-label">Nama Lengkap</label>
                         <input type="text" name="nama" class="form-control" required>
                     </div>
-                    <!-- <div class="mb-3">
-                        <label class="form-label">Tanggal</label>
-                        <input type="date" name="tanggal" class="form-control" required>
-                    </div> -->
-                    <!-- <div class="mb-3">
-                        <label class="form-label">Nomor WhatsApp</label>
-                        <input type="tel" name="whatsapp" class="form-control" required>
-                    </div> -->
+                    <div class="mb-3">
+                        <label class="form-label">Alamat Pengiriman</label>
+                        <textarea name="alamat_pengiriman" class="form-control" rows="3" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Status Pelanggan</label>
+                        <select name="status_member" id="status_member" class="form-select" onchange="hitungTotal()" required>
+                            <option value="0">Bukan Member</option>
+                            <option value="1">Member</option>
+                        </select>
+                    </div>
                     <div class="mb-4">
                         <label class="form-label">Metode Pembayaran</label>
                         <div class="payment-method">
@@ -199,13 +213,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="bg-light p-3 rounded mb-4">
                         <div class="d-flex justify-content-between">
                             <h5>Total Pembayaran:</h5>
-                            <h5 class="text-primary">
+                            <h5 class="text-primary" id="total_tampil">
                                 Rp <?php echo isset($_SESSION['cart']) ?
                                     number_format(array_sum(array_map(function($item) {
                                         return $item['harga'] * $item['quantity'];
                                     }, $_SESSION['cart'])), 0, ',', '.') : '0'; ?>
                             </h5>
                         </div>
+                        <small id="keterangan_diskon" class="text-success fw-bold" style="display: none;">(Mendapatkan Diskon 10%)</small>
                     </div>
                     <button type="submit" class="btn btn-primary w-100 py-2">Pesan Sekarang</button>
                 </form>
@@ -215,6 +230,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </div>
 
 <script>
+const totalAwal = <?php echo isset($_SESSION['cart']) ? array_sum(array_map(function($item) { return $item['harga'] * $item['quantity']; }, $_SESSION['cart'])) : 0; ?>;
+
+function hitungTotal() {
+    let isMember = document.getElementById('status_member').value;
+    let total = totalAwal;
+    let ketDiskon = document.getElementById('keterangan_diskon');
+    
+    if (isMember === "1" && total >= 100000) {
+        total = total - (total * 0.10);
+        ketDiskon.style.display = 'block';
+    } else {
+        ketDiskon.style.display = 'none';
+    }
+    
+    // Format ke rupiah
+    document.getElementById('total_tampil').innerText = 'Rp ' + new Intl.NumberFormat('id-ID').format(total);
+}
+
+// Memanggil hitungTotal() saat pertama kali halaman dimuat untuk jaga-jaga
+window.onload = hitungTotal;
+
 function updateQuantity(index, change) {
     fetch(`update_quantity.php?index=${index}&change=${change}`)
         .then(response => response.json())
